@@ -4,6 +4,7 @@ using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Querying;
+using MediaBrowser.Model.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 namespace Jellyfin.Plugin.Featured;
@@ -13,6 +14,7 @@ public sealed class FeaturedController(IUserManager users, ILibraryManager libra
 {
     [Authorize]
     [HttpGet("Today")]
+    [HttpGet("Batch")]
     [ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
     public IActionResult Today()
     {
@@ -21,10 +23,9 @@ public sealed class FeaturedController(IUserManager users, ILibraryManager libra
         var cfg=PluginConfiguration.Current;
         if(!cfg.Enabled)return Ok(new {Enabled=false});
         var options=new DtoOptions { Fields=new[]{ItemFields.Overview} };
-        var allowed=library.GetUserRootFolder().GetItems(new InternalItemsQuery(user){Recursive=true,IncludeItemTypes=new[]{BaseItemKind.Movie},CollapseBoxSetItems=false,GroupByPresentationUniqueKey=false,DtoOptions=options}).Items.Where(i=>i.IsVisible(user)).DistinctBy(i=>i.Id).ToArray();
+        var allowed=library.GetUserRootFolder().GetItems(new InternalItemsQuery(user){Recursive=true,IncludeItemTypes=new[]{BaseItemKind.Movie},CollapseBoxSetItems=false,GroupByPresentationUniqueKey=false,DtoOptions=options}).Items.Where(i=>i.IsVisible(user)&&i.HasImage(ImageType.Backdrop)).DistinctBy(i=>i.Id).ToDictionary(i=>i.Id);
         var day=DateOnly.FromDateTime(DateTime.UtcNow);
-        var chosen=DailySelection.Choose(allowed.Select(i=>i.Id),day);
-        var selected=allowed.Where(i=>i.Id==chosen).ToArray();
+        var selected=DailySelection.Batch(allowed.Keys).Select(i=>allowed[i]).ToArray();
         var items=dto.GetBaseItemDtos(selected,options,user);
         return Ok(new {Enabled=true,Day=day.ToString("yyyy-MM-dd"),Items=items,Title=cfg.Title,ShowSynopsis=cfg.ShowSynopsis,ShowLogo=cfg.ShowLogo,Height=Math.Clamp(cfg.Height,280,650)});
     }

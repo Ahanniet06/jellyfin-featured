@@ -19,7 +19,7 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         Instance = this;
     }
     public override string Name => "Featured";
-    public override string Description => "Daily featured movie banner on Jellyfin Web.";
+    public override string Description => "Rotating featured movie banner on Jellyfin Web.";
     public override Guid Id => new("8a743ec9-cd7e-4966-a9c2-3ed6a3d08b10");
     public IEnumerable<PluginPageInfo> GetPages() => new[]{new PluginPageInfo { Name="FeaturedSettings", DisplayName="Film à la une", EmbeddedResourcePath="Featured.settings.html" }};
 }

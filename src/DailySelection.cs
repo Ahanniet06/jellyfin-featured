@@ -3,6 +3,12 @@ using System.Text;
 namespace Jellyfin.Plugin.Featured;
 public static class DailySelection
 {
+    public static Guid[] Batch(IEnumerable<Guid> candidates)
+    {
+        var ids=candidates.Distinct().ToArray();
+        Random.Shared.Shuffle(ids.AsSpan());
+        return ids.Take(30).ToArray();
+    }
     // Stable per UTC day and eligible library, independent of query ordering.
     public static Guid? Choose(IEnumerable<Guid> candidates, DateOnly day)
     {
