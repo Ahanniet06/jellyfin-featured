@@ -25,6 +25,9 @@ async function req(path,method='GET',body,token){const headers={Authorization:au
  await page.emulateMedia({reducedMotion:'reduce'});const reduced=await motion();assert.equal(reduced.art,'none');assert.equal(reduced.actions,'none');
  await page.emulateMedia({reducedMotion:'no-preference'});
  console.log('PASS: continuous ambient artwork animation, stationary text and reduced-motion support');
+ const icons=await banner.locator('.featured-actions .featured-button').evaluateAll(buttons=>buttons.map(b=>{const s=b.querySelector('svg');return {label:b.textContent,ns:s?.namespaceURI,hidden:s?.getAttribute('aria-hidden'),width:s?.getBoundingClientRect().width,height:s?.getBoundingClientRect().height};}));
+ assert.equal(icons.length,2);assert.deepEqual(icons.map(i=>i.label),['Lecture','Plus d’informations']);for(const i of icons){assert.equal(i.ns,'http://www.w3.org/2000/svg');assert.equal(i.hidden,'true');assert(i.width>0&&Math.abs(i.width-i.height)<1);}
+ console.log('PASS: platform-independent SVG action icons');
  const countBefore=calls;
  await page.evaluate(()=>document.getElementById('homeTab').setAttribute('aria-hidden','true'));
  await page.waitForTimeout(1200);assert.equal(await banner.getAttribute('data-item-id'),item.Id);
