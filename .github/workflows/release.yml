@@ -13,7 +13,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: 1.1.0.0
+      VERSION: 1.1.1.0
       ABI: 12.4.0.0
       JELLYFIN_VERSION: '12.4'
     steps:
@@ -37,8 +37,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test plugin inside a real Jellyfin server
         run: |
-          mkdir -p smoke-config/plugins/Featured_1.1.0.0
-          cp build/Jellyfin.Plugin.Featured.dll smoke-config/plugins/Featured_1.1.0.0/
+          mkdir -p smoke-config/plugins/Featured_1.1.1.0
+          cp build/Jellyfin.Plugin.Featured.dll smoke-config/plugins/Featured_1.1.1.0/
           docker run -d --name jellyfin-featured-smoke -p 127.0.0.1:18096:8096 -v "$PWD/smoke-config:/config" "jellyfin/jellyfin:$JELLYFIN_VERSION"
           trap 'docker logs jellyfin-featured-smoke; docker rm -f jellyfin-featured-smoke' EXIT
           base=http://127.0.0.1:18096
@@ -75,7 +75,7 @@ jobs:
           import os, hashlib, json, datetime, pathlib
           v=os.environ['VERSION']; asset=f'Jellyfin.Plugin.Featured_{v}.zip'
           package=pathlib.Path('dist',asset)
-          manifest=[{'guid':'8a743ec9-cd7e-4966-a9c2-3ed6a3d08b10','name':'Featured','description':'Rotating featured movie banner on Jellyfin Web.','overview':'Netflix-style rotating featured movie.','owner':os.environ['GITHUB_REPOSITORY_OWNER'],'category':'General','versions':[{'version':v,'targetAbi':os.environ['ABI'],'sourceUrl':f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{v}/{asset}",'checksum':hashlib.md5(package.read_bytes()).hexdigest(),'timestamp':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'changelog':'Rotate on home visits with cached batches and mobile 16:9 artwork.'}]}]
+          manifest=[{'guid':'8a743ec9-cd7e-4966-a9c2-3ed6a3d08b10','name':'Featured','description':'Rotating featured movie banner on Jellyfin Web.','overview':'Netflix-style rotating featured movie.','owner':os.environ['GITHUB_REPOSITORY_OWNER'],'category':'General','versions':[{'version':v,'targetAbi':os.environ['ABI'],'sourceUrl':f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{v}/{asset}",'checksum':hashlib.md5(package.read_bytes()).hexdigest(),'timestamp':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'changelog':'Add cinematic entrance animations, staggered text, responsive buttons and reduced-motion support.'}]}]
           previous=json.loads(pathlib.Path('manifest.json').read_text())
           if previous:
               manifest[0]['versions'] += [entry for entry in previous[0].get('versions',[]) if entry['version']!=v]

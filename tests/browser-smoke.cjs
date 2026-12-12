@@ -17,6 +17,12 @@ async function req(path,method='GET',body,token){const headers={Authorization:au
  await page.goto(base+'/web/index.html');const manual=page.getByRole('button',{name:/manual login|manual sign in/i});if(await manual.isVisible().catch(()=>false))await manual.click();const pass=page.locator('input[type=password]:visible').first(),user=page.locator('input[autocomplete=username]:visible,input[type=text]:visible,input:not([type]):visible').first();await user.waitFor({timeout:30000});await user.fill(username);await pass.fill(password);await pass.press('Enter');
  const banner=page.locator('#jellyfin-featured-banner');await banner.waitFor({state:'visible',timeout:45000});assert.equal(await banner.count(),1);assert.equal(await banner.locator('h2').textContent(),item.Name);assert.equal(await banner.locator('.featured-overview').textContent(),item.Overview);assert((await banner.locator('a').getAttribute('href')).includes(item.Id));
  for(const width of [390,768,1440]){await page.setViewportSize({width,height:900});assert(await banner.isVisible());assert(await banner.locator('button').isVisible());const b=await banner.boundingBox();assert(b.width<=width&&b.height>200);if(width===390){const art=await banner.locator('.featured-art').boundingBox();assert(art&&Math.abs(art.width/art.height-16/9)<0.05,'Mobile image must be 16:9');}}
+ await page.locator('#jellyfin-featured-banner .featured-art-ready').waitFor({state:'attached'});
+ const motion=()=>page.evaluate(()=>{const b=document.getElementById('jellyfin-featured-banner');return {art:getComputedStyle(b.querySelector('.featured-art')).animationName,actions:getComputedStyle(b.querySelector('.featured-actions')).animationName,delay:parseFloat(getComputedStyle(b.querySelector('.featured-actions')).animationDelay)};});
+ await page.emulateMedia({reducedMotion:'no-preference'});const animated=await motion();assert.equal(animated.art,'featuredBackdropIn');assert.equal(animated.actions,'featuredContentIn');assert(animated.delay>0);
+ await page.emulateMedia({reducedMotion:'reduce'});const reduced=await motion();assert.equal(reduced.art,'none');assert.equal(reduced.actions,'none');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ console.log('PASS: staggered banner animations and reduced-motion support');
  const countBefore=calls;
  await page.evaluate(()=>document.getElementById('homeTab').setAttribute('aria-hidden','true'));
  await page.waitForTimeout(1200);assert.equal(await banner.getAttribute('data-item-id'),item.Id);
