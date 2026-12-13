@@ -13,3 +13,7 @@ The release workflow compiles and runs batch-selection tests, starts Jellyfin 12
 ## 1.2.0 — stable home layout
 
 The banner reserves its space immediately, uses a fixed responsive footprint and retains its DOM node when the movie is ready. A two-minute sessionStorage batch cache is keyed by a SHA-256 fingerprint of the authenticated session; the raw token is never stored. Reload triggers background revalidation. A disabled or empty banner is removed; a first visit with no saved settings may still adjust once if the configured height differs. The browser test holds the API response during reload and checks native section position.
+
+## Plugin artwork (1.2.1.0)
+
+Uniflix suite artwork is built from `src/plugin.svg`, rendered to a 900×600 PNG, included in the ZIP and advertised by the repository manifest's `imageUrl`. The plugin's GUID and functionality are unchanged.
