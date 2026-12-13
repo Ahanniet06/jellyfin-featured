@@ -9,13 +9,13 @@ async function req(path,method='GET',body,token){const headers={Authorization:au
  const empty=await req('/Featured/Batch','GET',undefined,token);assert.equal(empty.Enabled,true);assert(Array.isArray(empty.Items));assert.equal(empty.Items.length,0);
  const cfg=await req('/Featured/Settings','GET',undefined,token);assert.equal(cfg.Height,420);await req('/Featured/Settings','POST',{...cfg,Title:'Film du jour'},token);assert.equal((await req('/Featured/Settings','GET',undefined,token)).Title,'Film du jour');
  const browser=await chromium.launch({headless:true});const page=await browser.newPage();
- let calls=0;const item={Id:'0123456789abcdef0123456789abcdef',Type:'Movie',Name:'Test Featured Movie',Overview:'Synopsis de test',ProductionYear:2026,RunTimeTicks:72000000000,ImageTags:{},BackdropImageTags:['test']};
+ let calls=0,holdReload=false,releaseReload;const reloadGate=()=>new Promise(resolve=>{releaseReload=resolve;});let gate;const item={Id:'0123456789abcdef0123456789abcdef',Type:'Movie',Name:'Test Featured Movie',Overview:'Synopsis de test',ProductionYear:2026,RunTimeTicks:72000000000,ImageTags:{},BackdropImageTags:['test']};
  const items=[item,{...item,Id:'1123456789abcdef0123456789abcdef',Name:'Second Featured Movie'},{...item,Id:'2123456789abcdef0123456789abcdef',Name:'Third Featured Movie'}];
  await page.route(/\/Items\/[^/]+\/Images\/Backdrop\/0/i,route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="#234567"/></svg>'}));
- await page.route('**/Featured/Batch',async route=>{calls++;await route.fulfill({json:{Enabled:true,Items:items,Title:'Film du jour',Height:420,ShowSynopsis:true,ShowLogo:true}});});
+ await page.route('**/Featured/Batch',async route=>{calls++;if(holdReload)await gate;await route.fulfill({json:{Enabled:true,Items:items,Title:'Film du jour',Height:420,ShowSynopsis:true,ShowLogo:true}});});
  try{
  await page.goto(base+'/web/index.html');const manual=page.getByRole('button',{name:/manual login|manual sign in/i});if(await manual.isVisible().catch(()=>false))await manual.click();const pass=page.locator('input[type=password]:visible').first(),user=page.locator('input[autocomplete=username]:visible,input[type=text]:visible,input:not([type]):visible').first();await user.waitFor({timeout:30000});await user.fill(username);await pass.fill(password);await pass.press('Enter');
- const banner=page.locator('#jellyfin-featured-banner');await banner.waitFor({state:'visible',timeout:45000});assert.equal(await banner.count(),1);assert.equal(await banner.locator('h2').textContent(),item.Name);assert.equal(await banner.locator('.featured-overview').textContent(),item.Overview);assert((await banner.locator('a').getAttribute('href')).includes(item.Id));
+ const banner=page.locator('#jellyfin-featured-banner');await banner.locator('h2').waitFor({state:'visible',timeout:45000});assert.equal(await banner.count(),1);assert.equal(await banner.locator('h2').textContent(),item.Name);assert.equal(await banner.locator('.featured-overview').textContent(),item.Overview);assert((await banner.locator('a').getAttribute('href')).includes(item.Id));
  for(const width of [390,768,1440]){await page.setViewportSize({width,height:900});assert(await banner.isVisible());assert(await banner.locator('button').isVisible());const b=await banner.boundingBox();assert(b.width<=width&&b.height>200);if(width===390){const art=await banner.locator('.featured-visual').boundingBox();assert(art&&Math.abs(art.width/art.height-16/9)<0.05,'Mobile image must be 16:9');}}
  await page.locator('#jellyfin-featured-banner .featured-art-ready').waitFor({state:'attached'});
  const motion=()=>page.evaluate(()=>{const b=document.getElementById('jellyfin-featured-banner'),art=getComputedStyle(b.querySelector('.featured-art'));return {art:art.animationName,actions:getComputedStyle(b.querySelector('.featured-actions')).animationName,iterations:art.animationIterationCount,duration:parseFloat(art.animationDuration),direction:art.animationDirection,playState:art.animationPlayState};});
@@ -37,6 +37,23 @@ async function req(path,method='GET',body,token){const headers={Authorization:au
  await page.evaluate(()=>location.hash='/home');await page.waitForFunction(id=>document.getElementById('jellyfin-featured-banner')?.dataset.itemId===id,items[1].Id);
  assert.equal(calls,countBefore,'Returning home should reuse cached batch');
  await page.evaluate(()=>location.hash='/configurationpage?name=FeaturedSettings');await page.locator('#featuredHeight').waitFor({state:'visible',timeout:45000});await page.waitForFunction(()=>document.querySelector('#featuredHeight')?.value==='420'&&!document.querySelector('#featuredHeight')?.disabled);await page.locator('#featuredHeight').fill('460');await page.locator('#featuredForm button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#featuredMessage')?.textContent==='Paramètres enregistrés.');assert.equal((await req('/Featured/Settings','GET',undefined,token)).Height,460);
+ // A warm reload must render while the request is held, without moving the native section.
+ await page.evaluate(()=>location.hash='/home');await banner.locator('h2').waitFor({state:'visible',timeout:45000});
+ await page.waitForFunction(()=>sessionStorage.getItem('jellyfin-featured-v2')!==null);
+ holdReload=true;gate=reloadGate();
+ try{
+   await page.reload();await banner.locator('h2').waitFor({state:'visible',timeout:45000});
+   await page.waitForFunction(()=>window.__featuredStatus?.cacheHit==='session-storage');
+   const native=page.locator('#homeTab .homeSectionsContainer > .verticalSection:not(#jellyfin-featured-banner),#homeTab .sections > .verticalSection:not(#jellyfin-featured-banner)').first();
+   await native.waitFor({state:'visible',timeout:15000});
+   const before=await native.evaluate(n=>n.getBoundingClientRect().top+window.scrollY);
+   await page.evaluate(()=>window.__featuredBefore=document.getElementById('jellyfin-featured-banner'));
+   holdReload=false;releaseReload();await page.waitForTimeout(500);
+   const after=await native.evaluate(n=>n.getBoundingClientRect().top+window.scrollY);
+   assert(Math.abs(after-before)<2,'Native section must not move when Featured API finishes');
+   assert(await page.evaluate(()=>window.__featuredBefore===document.getElementById('jellyfin-featured-banner')),'Banner must retain its DOM node');
+ }finally{holdReload=false;releaseReload();}
+ console.log('PASS: stable cached banner during reload and revalidation');
  console.log('PASS: authenticated API, persisted configuration, responsive synthetic banner and details link');
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
