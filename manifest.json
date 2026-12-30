@@ -6,8 +6,16 @@
     "overview": "Netflix-style rotating featured movie.",
     "owner": "Ahanniet06",
     "category": "General",
-    "imageUrl": "https://github.com/Ahanniet06/jellyfin-featured/releases/download/v1.2.1.0/plugin.png",
+    "imageUrl": "https://github.com/Ahanniet06/jellyfin-featured/releases/download/v1.2.2.0/plugin.png",
     "versions": [
+      {
+        "version": "1.2.2.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Ahanniet06/jellyfin-featured/releases/download/v1.2.2.0/Jellyfin.Plugin.Featured_1.2.2.0.zip",
+        "checksum": "f6fd3f988540c76e33ddec8aaeb76750",
+        "timestamp": "2026-12-30T13:25:23Z",
+        "changelog": "Keep both Featured actions visible without nested scrolling on phones."
+      },
       {
         "version": "1.2.1.0",
         "targetAbi": "12.4.0.0",
