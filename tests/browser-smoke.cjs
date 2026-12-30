@@ -17,6 +17,40 @@ async function req(path,method='GET',body,token){const headers={Authorization:au
  await page.goto(base+'/web/index.html');const manual=page.getByRole('button',{name:/manual login|manual sign in/i});if(await manual.isVisible().catch(()=>false))await manual.click();const pass=page.locator('input[type=password]:visible').first(),user=page.locator('input[autocomplete=username]:visible,input[type=text]:visible,input:not([type]):visible').first();await user.waitFor({timeout:30000});await user.fill(username);await pass.fill(password);await pass.press('Enter');
  const banner=page.locator('#jellyfin-featured-banner');await banner.locator('h2').waitFor({state:'visible',timeout:45000});assert.equal(await banner.count(),1);assert.equal(await banner.locator('h2').textContent(),item.Name);assert.equal(await banner.locator('.featured-overview').textContent(),item.Overview);assert((await banner.locator('a').getAttribute('href')).includes(item.Id));
  for(const width of [390,768,1440]){await page.setViewportSize({width,height:900});assert(await banner.isVisible());assert(await banner.locator('button').isVisible());const b=await banner.boundingBox();assert(b.width<=width&&b.height>200);if(width===390){const art=await banner.locator('.featured-visual').boundingBox();assert(art&&Math.abs(art.width/art.height-16/9)<0.05,'Mobile image must be 16:9');}}
+ // Exercise wrapping and short landscape screens. Playwright visibility alone
+ // also passes for controls clipped inside an overflow:auto container.
+ const saved=await banner.evaluate(b=>{
+   const title=b.querySelector('h2'), synopsis=b.querySelector('.featured-overview');
+   const original=[title.textContent,synopsis.textContent];
+   title.textContent='Une aventure extraordinaire autour du monde en quatre-vingts jours';
+   synopsis.textContent='Un très long synopsis de film. '.repeat(20);
+   return original;
+ });
+ for(const [width,height] of [[320,568],[360,800],[390,844],[430,932],[600,900],[667,375],[844,390],[932,430]]){
+   await page.setViewportSize({width,height});
+   await page.evaluate(()=>document.fonts.ready.then(()=>true));
+   const metrics=await banner.evaluate(b=>{
+     const c=b.querySelector('.featured-content');
+     const inside=(child,parent)=>{
+       const r=child.getBoundingClientRect(),p=parent.getBoundingClientRect();
+       return r.width>0 && r.height>0 && r.left>=p.left-1 && r.right<=p.right+1 &&
+         r.top>=p.top-1 && r.bottom<=p.bottom+1;
+     };
+     const buttons=[...c.querySelectorAll('.featured-button')];
+     return {
+       overflowY:c.scrollHeight-c.clientHeight,overflowX:c.scrollWidth-c.clientWidth,
+       complete:buttons.length===2 && buttons.every(btn=>inside(btn,b) && inside(btn,c) &&
+         inside(btn.querySelector('span'),btn) && inside(btn.querySelector('svg'),btn))
+     };
+   });
+   assert(metrics.overflowY<=1 && metrics.overflowX<=1 && metrics.complete,
+     'Clipped mobile controls at '+width+'x'+height+' '+JSON.stringify(metrics));
+ }
+ await banner.evaluate((b,[title,synopsis])=>{
+   b.querySelector('h2').textContent=title;
+   b.querySelector('.featured-overview').textContent=synopsis;
+ },saved);
+ await page.setViewportSize({width:1440,height:900});
  await page.locator('#jellyfin-featured-banner .featured-art-ready').waitFor({state:'attached'});
  const motion=()=>page.evaluate(()=>{const b=document.getElementById('jellyfin-featured-banner'),art=getComputedStyle(b.querySelector('.featured-art'));return {art:art.animationName,actions:getComputedStyle(b.querySelector('.featured-actions')).animationName,iterations:art.animationIterationCount,duration:parseFloat(art.animationDuration),direction:art.animationDirection,playState:art.animationPlayState};});
  await page.emulateMedia({reducedMotion:'no-preference'});await banner.scrollIntoViewIfNeeded();
